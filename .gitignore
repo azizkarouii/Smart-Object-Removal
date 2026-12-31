@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/videos/
+outputs/
+*.pt
+
+# Rapport LaTeX (non versionné)
+rapport/
+Cahier_des_charges*.pdf
