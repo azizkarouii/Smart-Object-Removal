@@ -7,13 +7,14 @@ Système de surveillance qui **détecte le retrait d'un objet d'une zone défini
 1. **Détection + tracking** : YOLO11 (Ultralytics) + ByteTrack → identifiants persistants (personnes et objets).
 2. **Enregistrement** : un objet d'une classe surveillée, **immobile dans la zone** pendant `stable_secs`, devient un objet surveillé (vignette de référence enregistrée).
 3. **Retrait** détecté dans deux cas :
-   - l'objet **disparaît** (absent `missing_secs`, délai prolongé si une personne le masque) et la vignette de référence **ne correspond plus** à la scène → évite les fausses alertes quand le détecteur « rate » l'objet ;
-   - l'objet est **encore détecté mais emporté** (déplacement > `move_frac` pendant `move_secs`).
+   - l'objet **disparaît** (absent `missing_secs`, délai prolongé si une personne le masque) et la vignette de référence (corrélation d'intensité **et** de contours, sur le cœur de la vignette) **ne correspond plus** à la scène → évite les fausses alertes quand le détecteur « rate » l'objet ;
+   - l'objet est **encore détecté mais emporté** hors de la zone (plus de `exit_secs` secondes). Un objet simplement déplacé puis reposé dans la zone n'alerte pas (`RELOCATED`).
+   - Les **mouvements de caméra** sont compensés (corrélation de phase + homographie ORB du fond).
 4. **Responsable** : personne la plus souvent au contact de l'objet dans les `near_window` secondes précédentes.
 5. **Suivi après retrait** : trajectoire de l'objet (ré-association par classe/distance, sinon trajectoire de la personne), événement `LEFT_ZONE` quand il sort de la zone.
 6. **Restitution** : un objet réapparaissant à l'emplacement d'origine → `RETURNED`.
 
-Événements : `REGISTERED`, `REMOVED`, `LEFT_ZONE`, `RETURNED` (CSV + JSON + captures d'écran).
+Événements : `REGISTERED`, `REMOVED`, `LEFT_ZONE`, `RETURNED`, `RELOCATED` (CSV + JSON + captures d'écran).
 
 ## Installation
 ```bash
@@ -42,6 +43,9 @@ python -m object_removal.evaluate data/ground_truth.csv --tol 3
 ```
 Métriques : précision, rappel, F1 des alertes et erreur temporelle moyenne.
 Tests unitaires de la logique métier : `pytest -q`.
+
+## Résultats (3 vidéos de réglage, zone par défaut)
+Précision 1,00 · rappel 1,00 · F1 1,00 · erreur temporelle moyenne 0,43 s · ~14 images/s sur CPU. Ces vidéos ont servi au réglage : les résultats sur une vidéo inédite restent à mesurer.
 
 ## Structure
 ```

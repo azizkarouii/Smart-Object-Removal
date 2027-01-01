@@ -91,3 +91,51 @@ def test_restitution():
 def test_similarite_vignette():
     a = frame(True)[250:310, 300:360, 0]; b = frame(False)[250:310, 300:360, 0]
     assert patch_similarity(a, a) > 0.99 and patch_similarity(a, b) < 0.3
+
+
+# ---------- scénarios avec fond texturé (estimation de mouvement de caméra réaliste) ----------
+BG = cv2_blur = None
+
+
+def _bg():
+    import cv2
+    r = np.random.default_rng(5).integers(0, 255, (H, W), dtype=np.uint8)
+    return cv2.GaussianBlur(r, (0, 0), 3)
+
+
+def frame_bg(x=300, present=True):
+    f = np.repeat(_bg()[..., None], 3, axis=2).copy()
+    if present:
+        f[250:310, x:x + 60] = TEXTURE[..., None]
+    return f
+
+
+def test_objet_repose_ailleurs_dans_la_zone_pas_de_retrait():
+    mon, evs = ObjectRemovalMonitor(Settings()), []
+    for k in range(30):          # 3 s en place
+        evs += mon.update(k / FPS, frame_bg(300), [Det(1, "backpack", (300, 250, 360, 310))])
+    for k in range(30, 80):      # 5 s reposé 100 px plus loin, toujours dans la zone
+        evs += mon.update(k / FPS, frame_bg(400), [Det(1, "backpack", (400, 250, 460, 310))])
+    assert "REMOVED" not in types(evs) and "RELOCATED" in types(evs)
+
+
+def test_camera_deplacee_pas_de_fausse_alerte():
+    """Toute la scène (fond + objet) se décale de 60 px : c'est la caméra qui bouge, pas l'objet."""
+    import cv2
+    mon, evs = ObjectRemovalMonitor(Settings()), []
+    for k in range(30):
+        evs += mon.update(k / FPS, frame_bg(300), [Det(1, "backpack", (300, 250, 360, 310))])
+    base = frame_bg(300)
+    M = np.float32([[1, 0, 60], [0, 1, 0]])
+    shifted = cv2.warpAffine(base, M, (W, H), borderMode=cv2.BORDER_REFLECT)
+    for k in range(30, 80):
+        evs += mon.update(k / FPS, shifted, [Det(1, "backpack", (360, 250, 420, 310))])
+    assert "REMOVED" not in types(evs)
+
+
+def test_objet_transparent_sur_fond_uni_vignette_discriminante():
+    import cv2
+    bg = _bg()
+    ref = bg[250:310, 300:360].copy(); ref[10:50, 22:38] = 40      # contour d'un objet
+    assert patch_similarity(ref, ref) > 0.99
+    assert patch_similarity(ref, bg[250:310, 300:360]) < 0.6

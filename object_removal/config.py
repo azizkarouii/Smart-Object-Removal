@@ -25,9 +25,11 @@ class Settings:
     occlusion_grace: float = 5.0     # délai supplémentaire si une personne masque l'objet
     patch_thr: float = 0.6           # similarité (0..1) au-delà de laquelle l'objet est jugé encore présent
     move_frac: float = 0.06          # déplacement qui signifie "l'objet est emporté"
-    move_secs: float = 0.8           # durée de ce déplacement avant alerte
+    exit_secs: float = 1.5           # durée hors zone (objet déplacé) avant de conclure à un retrait
     follow_secs: float = 10.0        # durée du suivi de l'objet après le retrait
     near_window: float = 6.0         # fenêtre pour désigner la personne responsable
+    cam_comp: bool = True            # compenser les mouvements de caméra (translation globale)
+    cam_min_resp: float = 0.2        # confiance minimale de l'estimation du mouvement
     person_expand: float = 0.15      # marge autour d'une personne pour "contact" avec l'objet
 
     def save(self, path):

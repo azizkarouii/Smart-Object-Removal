@@ -1,5 +1,5 @@
 """Pipeline vidéo : lecture -> détection/tracking -> logique métier -> annotation -> rapport."""
-import csv, json, subprocess, shutil
+import csv, json, subprocess, shutil, time
 from pathlib import Path
 import cv2
 import numpy as np
@@ -12,40 +12,43 @@ ALERT_SECS = 4.0
 
 def draw(frame, mon: ObjectRemovalMonitor, t, alert_until, alert_text):
     H, W = frame.shape[:2]
+    k = max(1.0, min(W, H) / 640)                      # textes et traits proportionnels à la résolution
+    th, font = max(1, int(round(2 * k))), 0.5 * k
     poly = mon._poly(W, H).astype(np.int32)
     alerting = t < alert_until
     overlay = frame.copy()
     cv2.fillPoly(overlay, [poly], COL["alert"] if alerting else COL["zone"])
     cv2.addWeighted(overlay, 0.15, frame, 0.85, 0, frame)
-    cv2.polylines(frame, [poly], True, COL["alert"] if alerting else COL["zone"], 2)
+    cv2.polylines(frame, [poly], True, COL["alert"] if alerting else COL["zone"], th)
     for p in mon.persons:
         x1, y1, x2, y2 = map(int, p.box)
-        cv2.rectangle(frame, (x1, y1), (x2, y2), COL["person"], 2)
-        cv2.putText(frame, f"personne #{p.tid}", (x1, max(14, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, COL["person"], 2)
+        cv2.rectangle(frame, (x1, y1), (x2, y2), COL["person"], th)
+        cv2.putText(frame, f"personne #{p.tid}", (x1, max(int(20 * k), y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, font, COL["person"], th)
     n_mon = 0
     for it in mon.items:
         if it.state in ("monitored", "missing"):
             n_mon += 1
             x1, y1, x2, y2 = map(int, it.box)
             col = COL["ok"] if it.state == "monitored" else COL["miss"]
-            cv2.rectangle(frame, (x1, y1), (x2, y2), col, 2)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), col, th)
             cv2.putText(frame, f"{it.id} {it.cls}" + (" ?" if it.state == "missing" else ""),
-                        (x1, max(14, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 2)
+                        (x1, max(int(20 * k), y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, font, col, th)
         elif it.state == "removed":
             x1, y1, x2, y2 = map(int, it.box_at_removal)
-            cv2.rectangle(frame, (x1, y1), (x2, y2), COL["alert"], 1)
-            cv2.putText(frame, f"{it.id} RETIRE", (x1, max(14, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, COL["alert"], 2)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), COL["alert"], max(1, th // 2))
+            cv2.putText(frame, f"{it.id} RETIRE", (x1, max(int(20 * k), y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, font, COL["alert"], th)
             if len(it.traj) > 1:
                 pts = np.array([c for _, c in it.traj], np.int32)
-                cv2.polylines(frame, [pts], False, COL["alert"], 2)
-                cv2.circle(frame, tuple(pts[-1]), 5, COL["alert"], -1)
-    cv2.rectangle(frame, (0, 0), (W, 34), (30, 30, 30), -1)
+                cv2.polylines(frame, [pts], False, COL["alert"], th)
+                cv2.circle(frame, tuple(int(v) for v in pts[-1]), int(5 * k), COL["alert"], -1)
+    bar = int(34 * k)
+    cv2.rectangle(frame, (0, 0), (W, bar), (30, 30, 30), -1)
     n_rem = sum(i.state == "removed" for i in mon.items)
-    cv2.putText(frame, f"t={t:5.1f}s   objets surveilles: {n_mon}   retires: {n_rem}", (10, 23),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+    cv2.putText(frame, f"t={t:5.1f}s  surveilles: {n_mon}  retires: {n_rem}", (int(10 * k), int(23 * k)),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6 * k, (255, 255, 255), th)
     if alerting:
-        cv2.rectangle(frame, (0, H - 44), (W, H), COL["alert"], -1)
-        cv2.putText(frame, alert_text, (10, H - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
+        cv2.rectangle(frame, (0, H - int(44 * k)), (W, H), COL["alert"], -1)
+        cv2.putText(frame, alert_text, (int(10 * k), H - int(14 * k)), cv2.FONT_HERSHEY_SIMPLEX, 0.75 * k, (255, 255, 255), th)
     return frame
 
 
@@ -103,7 +106,7 @@ def process_video(src, settings: Settings, out_dir=None, progress=None, tracker=
         c = cv2.VideoCapture(str(src)); total = int(c.get(cv2.CAP_PROP_FRAME_COUNT)); c.release()
     if out_dir:
         (out_dir / "snapshots").mkdir(parents=True, exist_ok=True)
-    i = 0
+    i, t_start = 0, time.time()
     for frame, t, events, mon in stream(str(src) if isinstance(src, Path) else src, settings, tracker):
         i += 1
         if out_dir and writer is None:
@@ -124,7 +127,8 @@ def process_video(src, settings: Settings, out_dir=None, progress=None, tracker=
     if writer:
         writer.release()
     removed = [e for e in events_all if e["type"] == "REMOVED"]
-    report = dict(source=str(src), n_events=len(events_all), n_removed=len(removed), events=events_all,
+    report = dict(source=str(src), n_frames=i, seconds=round(time.time() - t_start, 1), n_events=len(events_all),
+                  n_removed=len(removed), events=events_all,
                   settings=json.loads(json.dumps(settings.__dict__, default=list)))
     if out_dir:
         _h264(out_dir / "annotated.mp4")
