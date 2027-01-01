@@ -55,7 +55,7 @@ if first is not None:
     H, W = first.shape[:2]
     prev = first.copy()
     cv2.polylines(prev, [np.array([(x * W, y * H) for x, y in zone], np.int32)], True, (0, 255, 0), 3)
-    st.image(cv2.cvtColor(prev, cv2.COLOR_BGR2RGB), caption="Aperçu de la zone (modifie-la dans la barre latérale)")
+    st.image(cv2.cvtColor(prev, cv2.COLOR_BGR2RGB), caption="Aperçu de la zone (modifie-la dans la barre latérale)", width=300)
 elif src is None:
     st.info("Charge une vidéo ou choisis la caméra pour commencer.")
 
@@ -63,7 +63,7 @@ elif src is None:
 if src is not None and st.button("▶ Lancer la surveillance", type="primary"):
     with st.spinner("Chargement du modèle…"):
         tracker = YoloTracker(s)
-    left, right = st.columns([3, 1])
+    left, right = st.columns([1, 1])
     view, log = left.empty(), right.empty()
     alert = st.empty(); bar = st.progress(0.0)
     rows = []
@@ -74,7 +74,7 @@ if src is not None and st.button("▶ Lancer la surveillance", type="primary"):
         def on_frame(frame, t, events):
             k["i"] += 1
             if k["i"] % 2 == 0:
-                view.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+                view.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), width=320)
             for e in events:
                 rows.append(e)
                 if e["type"] == "REMOVED":
@@ -84,18 +84,19 @@ if src is not None and st.button("▶ Lancer la surveillance", type="primary"):
         rep = process_video(src, s, out, tracker=tracker, on_frame=on_frame)
         bar.progress(1.0)
         st.success(f"Terminé : {rep['n_removed']} retrait(s) détecté(s).")
-        st.video((out / "annotated.mp4").read_bytes())
+        vcol, _ = st.columns([1, 2])
+        vcol.video((out / "annotated.mp4").read_bytes())
         c1, c2 = st.columns(2)
         c1.download_button("Télécharger la vidéo annotée", (out / "annotated.mp4").read_bytes(), "annotated.mp4")
         c2.download_button("Télécharger les événements (CSV)", (out / "events.csv").read_bytes(), "events.csv")
         snaps = sorted((out / "snapshots").glob("*.jpg"))
         if snaps:
             st.subheader("Captures des événements")
-            st.image([str(p) for p in snaps], caption=[p.stem for p in snaps], width=320)
+            st.image([str(p) for p in snaps], caption=[p.stem for p in snaps], width=240)
     else:
         stop = st.checkbox("Arrêter")
         for frame, t, events, mon in stream(src, s, tracker):
-            view.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+            view.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), width=320)
             for e in events:
                 rows.append(e)
                 if e["type"] == "REMOVED":
