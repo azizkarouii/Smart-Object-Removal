@@ -326,8 +326,11 @@ class ObjectRemovalMonitor:
     def _register(self, t, d, gray, diag, events):
         c = center(d.box)
         for it in self.items:
-            if it.state in ("monitored", "missing") and it.cls == d.cls and (
-                    iou(it.box, d.box) > 0.3 or dist(self._expected(it), c) < 0.03 * diag):
+            if it.state not in ("monitored", "missing"):
+                continue
+            # doublon : même classe au même endroit, ou détection fantôme d'une autre classe sur le même objet
+            if iou(it.box, d.box) > 0.5 or (it.cls == d.cls and (
+                    iou(it.box, d.box) > 0.3 or dist(self._expected(it), c) < 0.03 * diag)):
                 return
         patch = crop(gray, d.box)
         if patch is None:

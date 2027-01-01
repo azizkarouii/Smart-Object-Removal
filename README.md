@@ -44,8 +44,8 @@ python -m object_removal.evaluate data/ground_truth.csv --tol 3
 Métriques : précision, rappel, F1 des alertes et erreur temporelle moyenne.
 Tests unitaires de la logique métier : `pytest -q`.
 
-## Résultats (3 vidéos de réglage, zone par défaut)
-Précision 1,00 · rappel 1,00 · F1 1,00 · erreur temporelle moyenne 0,43 s · ~14 images/s sur CPU. Ces vidéos ont servi au réglage : les résultats sur une vidéo inédite restent à mesurer.
+## Résultats (5 vidéos de réglage, zone par défaut)
+Précision 1,00 · rappel 0,67 · F1 0,80 · erreur temporelle moyenne 0,43 s. Le retrait manqué est celui d'un balai (objet hors des classes COCO, non détecté). Aucune fausse alerte, y compris quand une personne masque l'objet. Ces vidéos ont servi au réglage : les résultats sur une vidéo inédite restent à mesurer.
 
 ## Structure
 ```

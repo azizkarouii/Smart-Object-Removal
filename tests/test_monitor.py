@@ -139,3 +139,12 @@ def test_objet_transparent_sur_fond_uni_vignette_discriminante():
     ref = bg[250:310, 300:360].copy(); ref[10:50, 22:38] = 40      # contour d'un objet
     assert patch_similarity(ref, ref) > 0.99
     assert patch_similarity(ref, bg[250:310, 300:360]) < 0.6
+
+
+def test_detection_fantome_autre_classe_ignoree():
+    """Une détection instable d'une autre classe sur le même objet ne doit pas créer un second objet."""
+    mon, evs = ObjectRemovalMonitor(Settings()), []
+    for k in range(40):
+        dets = [Det(1, "backpack", ITEM), Det(2, "umbrella", (290, 242, 370, 316), 0.27)]
+        evs += mon.update(k / FPS, frame(True), dets)
+    assert types(evs).count("REGISTERED") == 1

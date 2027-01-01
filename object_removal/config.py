@@ -15,6 +15,8 @@ class Settings:
     person_class: str = "person"
     # Détecteur / tracker
     weights: str = "yolo11n.pt"
+    open_vocab: bool = False         # YOLO-World : détecter des classes hors COCO (ex. « broom ») décrites par leur nom
+    world_weights: str = "yolov8s-worldv2.pt"
     conf: float = 0.25
     imgsz: int = 640
     frame_stride: int = 1            # traiter 1 image sur N (accélère sur CPU)
